@@ -12,28 +12,28 @@
  * start to end: every so often a new observation is revealed, a point in space whose two
  * offsets are drawn from the current posterior at that location, and the GP is refit.
  *
- * Both offsets share the kernel and the observation locations, so they share the posterior
- * covariance too: one Cholesky factor serves both, and only the means differ. Writing that
- * covariance as L L^T, a sample is
+ * Sixteen samples are stroked as hairlines. Each starts as a draw that knows only the two
+ * pinned ends: with that covariance written as L L^T, its offsets are L w1 and L w2, where
+ * w1, w2 ~ N(0, I). Every observation then corrects it (Matheron's rule): the thread moves by
+ * its own miss at the new point, spread along the path by the posterior covariance with that
+ * point. The corrected thread is an exact draw from the new posterior.
  *
- *     (mean1 + L w1,  mean2 + L w2),     w1, w2 ~ N(0, I)
- *
- * and sixteen of them are stroked as hairlines. They form a bundle, tied together at every
- * observation and spread wherever nothing has been seen, so the uncertainty reads as the
- * width of the bundle. Each w is rotated slowly between two fixed Gaussian vectors, which
- * keeps its N(0, I) marginal, so every frame is still a valid posterior draw, while moving
- * along a smooth path.
+ * The threads form a bundle, tied together at every observation and spread wherever nothing
+ * has been seen, so the uncertainty reads as the width of the bundle. Each w is rotated slowly
+ * between two fixed Gaussian vectors, which keeps its N(0, I) marginal, so the threads stay
+ * valid draws while moving along a smooth path.
  *
  * A still projection of a curve in space looks like a flat curve, so the depth is shown three
  * ways. The bundle rocks slowly about its own axis, so near and far parts move against each
  * other while the pinned ends stay put. It is projected in perspective. And nearer pieces of
  * thread are drawn darker and a little thicker, nearer observations as larger dots.
  *
- * The drawn posterior follows each refit through a critically damped spring rather than a
- * timed ease, so the bundle tightens smoothly, and an observation landing mid-squeeze only
- * redirects the motion instead of stopping it or making it jump. After the walk reaches the
- * far end the finished curve holds, fades, and a new one begins with fresh endpoints, kernel
- * (RBF or Matérn 5/2) and lengthscale.
+ * Each correction is eased in rather than applied at once. The dot shows for a moment first,
+ * then the threads gather at it along a minimum-jerk curve, setting off and arriving without a
+ * jolt, and taking longer when they have further to go. Corrections add up, so one that starts
+ * before the last has finished doesn't disturb it. After the walk reaches the far end the
+ * finished curve holds, fades, and a new one begins with fresh endpoints, kernel (RBF or
+ * Matérn 5/2) and lengthscale.
  *
  * Plain canvas, no dependencies.
  */
@@ -47,8 +47,11 @@
 
   var GRID         = 192;   // prediction points along the path
   var SAMPLES      = 16;    // posterior samples drawn as threads
-  var STEP_FRAMES  = 330;   // frames between observations, about five and a half seconds
-  var SETTLE_FRAMES = 450;  // frames for the threads to settle after a refit (95%), 7.5 s
+  var STEP_FRAMES  = 330;   // frames before a curve's first observation, about five and a half
+                            // seconds; later ones wait for the threads (see addObservation)
+  var BEAT_FRAMES  = 60;    // a new dot shows for a second before the threads start toward it
+  var PULL_MIN     = 420;   // frames for the threads to gather at a dot, 7 s for the shortest
+  var PULL_MAX     = 780;   // trip up to 13 s for the longest, so their speed stays even
   var BORN_FRAMES  = 150;   // frames for a new observation dot to fade in, about 2.5 seconds
   var HOLD_FRAMES  = 1800;  // pause on the finished curve, about thirty seconds
   var FADE_FRAMES  = 300;   // fade in / out, about five seconds each way
@@ -62,10 +65,6 @@
   var PIECE  = 8;           // grid points per stroked piece of thread, each shaded by depth
 
   var SMOOTH_PASSES = 3;    // low-pass along each thread, to kill grid-scale roughness
-
-  // Spring rate per tick for a critically damped follow. From rest it covers 95% of the way
-  // in SETTLE_FRAMES, since 1 - (1 + x) e^-x = 0.95 at x = 4.74.
-  var OMEGA = 4.74 / SETTLE_FRAMES;
 
   var reduceMotion = window.matchMedia &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -189,8 +188,8 @@
 
   /* posterior on the grid */
 
-  function posterior(p) {
-    var n = p.obs.length, m = GRID, i, j, s, d;
+  function posterior(p, factor) {
+    var n = p.obs.length, m = GRID, i, j, s, d, c;
     var k = p.k, amp2 = p.amp * p.amp, noise = amp2 * 1e-4;
 
     var Kcc = new Float64Array(n * n);
@@ -227,22 +226,43 @@
       for (j = 0; j < n; j++) V[j * m + i] = v[j];
     }
 
+    var sd = new Float64Array(m);
+    for (i = 0; i < m; i++) {
+      c = amp2;
+      for (s = 0; s < n; s++) c -= V[s * m + i] * V[s * m + i];
+      sd[i] = Math.sqrt(Math.max(c, 0));
+    }
+    var out = { mean: mean, sd: sd, V: V, n: n };
+    if (!factor) return out;
+
     // cov = Kgg - V^T V. An RBF covariance on a grid this fine is numerically close to
     // singular, and the threads are full-size draws from its Cholesky factor, so the
     // diagonal jitter is large enough (a sd floor of 0.3% of amp) to keep the factor clean.
     var cov = new Float64Array(m * m);
-    var sd = new Float64Array(m);
     for (i = 0; i < m; i++) {
       for (j = 0; j < m; j++) {
-        var c = amp2 * k(p.tg[i], p.tg[j]);
+        c = amp2 * k(p.tg[i], p.tg[j]);
         for (s = 0; s < n; s++) c -= V[s * m + i] * V[s * m + j];
         cov[i * m + j] = c;
       }
       cov[i * m + i] += amp2 * 1e-5;
-      sd[i] = Math.sqrt(Math.max(cov[i * m + i], 0));
     }
+    out.L = cholesky(cov, m);
+    return out;
+  }
 
-    return { mean: mean, sd: sd, L: cholesky(cov, m) };
+  // How a pull at grid point g spreads along the thread: the posterior covariance with g,
+  // scaled to 1 at g. It is 0 at every point already observed, so those stay tied.
+  function reach(p, g) {
+    var m = GRID, out = new Float64Array(m), a = p.amp * p.amp, V = p.V, i, s;
+    for (i = 0; i < m; i++) {
+      var c = a * p.k(p.tg[i], p.tg[g]);
+      for (s = 0; s < p.nV; s++) c -= V[s * m + i] * V[s * m + g];
+      out[i] = c;
+    }
+    var peak = out[g] || 1e-9;
+    for (i = 0; i < m; i++) out[i] /= peak;
+    return out;
   }
 
   /* build a path */
@@ -360,14 +380,10 @@
     };
     for (i = 0; i < SAMPLES; i++) p.fields.push(makeField(GRID));
 
-    var post = posterior(p);
-    p.mean = post.mean; p.sd = post.sd; p.L = post.L;
-    // What is drawn: the two means and a Cholesky factor that follow the posterior above
-    // through a spring (see settle), with their velocities.
-    p.drawMean = [post.mean[0].slice(), post.mean[1].slice()];
-    p.drawL = post.L.slice();
-    p.velMean = [new Float64Array(GRID), new Float64Array(GRID)];
-    p.velL = new Float64Array(GRID * GRID);
+    // L draws threads that know only the two pinned ends. Each observation then adds a pull.
+    var post = posterior(p, true);
+    p.mean = post.mean; p.sd = post.sd; p.V = post.V; p.nV = post.n; p.L = post.L;
+    p.pulls = [];
     return p;
   }
 
@@ -385,18 +401,27 @@
     p.frontier = t;
 
     // Irregular in time too, so the reveals don't feel metronomic.
-    p.nextStep = Math.round(STEP_FRAMES * rand(0.85, 1.3));
+    var jitter = rand(0.9, 1.15);
 
     var i = nearest(t);
+    t = p.tg[i];
     var y = [p.mean[0][i] + p.sd[i] * randn(), p.mean[1][i] + p.sd[i] * randn()];
 
-    // Only the posterior changes here. The drawn threads keep their position and velocity
-    // and are pulled toward the new one from wherever they are (see settle).
+    // The threads' typical distance from the new point sets how long they take to reach it,
+    // and the next observation waits until this pull is nearly done.
+    var trip = 0;
+    for (var s = 0; s < p.fields.length; s++) {
+      threadOffsets(p, s, dev1, dev2);
+      trip += (dev1[i] - y[0]) * (dev1[i] - y[0]) + (dev2[i] - y[1]) * (dev2[i] - y[1]);
+    }
+    trip = Math.sqrt(trip / p.fields.length) / (2 * p.amp);
+    var frames = PULL_MIN + (PULL_MAX - PULL_MIN) * Math.min(1, trip);
+    p.pulls.push({ g: i, y: y, reach: reach(p, i), age: -BEAT_FRAMES, frames: frames });
+    p.nextStep = Math.round((BEAT_FRAMES + frames * 0.8) * jitter);
+
     p.obs.push({ t: t, y: y, born: 0 });
     var post = posterior(p);
-    p.mean = post.mean;
-    p.sd = post.sd;
-    p.L = post.L;
+    p.mean = post.mean; p.sd = post.sd; p.V = post.V; p.nV = post.n;
     p.target--;
   }
 
@@ -450,22 +475,25 @@
     syncField(field);
   }
 
-  // One tick of a critically damped spring pulling x toward target. Position and velocity
-  // stay continuous when the target changes, so a refit mid-squeeze bends the motion rather
-  // than restarting it from a standstill. Blends of lower-triangular factors stay lower
-  // triangular, so drawL is still a valid input to lowerMul.
-  function follow(x, v, target) {
-    var k = OMEGA * OMEGA, c = 2 * OMEGA;
-    for (var i = 0; i < x.length; i++) {
-      v[i] += k * (target[i] - x[i]) - c * v[i];
-      x[i] += v[i];
-    }
+  // Minimum-jerk ease: speed and acceleration are both zero at each end.
+  function ease(x) {
+    if (x <= 0) return 0;
+    if (x >= 1) return 1;
+    return x * x * x * (10 - 15 * x + 6 * x * x);
   }
 
-  function settle(p) {
-    follow(p.drawMean[0], p.velMean[0], p.mean[0]);
-    follow(p.drawMean[1], p.velMean[1], p.mean[1]);
-    follow(p.drawL, p.velL, p.L);
+  // One thread's two offsets: its free draw, then each pull in turn moving it toward its point.
+  function threadOffsets(p, s, o1, o2) {
+    lowerMul(p.L, p.fields[s].w1, GRID, o1);
+    lowerMul(p.L, p.fields[s].w2, GRID, o2);
+    lowPass(o1, SMOOTH_PASSES);
+    lowPass(o2, SMOOTH_PASSES);
+    for (var j = 0; j < p.pulls.length; j++) {
+      var q = p.pulls[j], e = ease(q.age / q.frames);
+      if (e <= 0) continue;
+      var r1 = e * (q.y[0] - o1[q.g]), r2 = e * (q.y[1] - o2[q.g]);
+      for (var i = 0; i < GRID; i++) { o1[i] += r1 * q.reach[i]; o2[i] += r2 * q.reach[i]; }
+    }
   }
 
   function step() {
@@ -473,7 +501,7 @@
       var p = paths[i];
 
       for (var f = 0; f < p.fields.length; f++) advance(p.fields[f]);
-      settle(p);
+      for (var u = 0; u < p.pulls.length; u++) p.pulls[u].age++;
       p.phase += (Math.PI * 2) / SWING_FRAMES;
 
       if (p.dying) {
@@ -625,16 +653,10 @@
       rockC = Math.cos(rock);
       rockS = Math.sin(rock);
 
-      // Each thread is the drawn means plus the drawn factor times that thread's whitened
-      // states, one per offset.
       for (var s = 0; s < p.fields.length; s++) {
-        var field = p.fields[s];
-        lowerMul(p.drawL, field.w1, GRID, dev1);
-        lowerMul(p.drawL, field.w2, GRID, dev2);
-        lowPass(dev1, SMOOTH_PASSES);
-        lowPass(dev2, SMOOTH_PASSES);
+        threadOffsets(p, s, dev1, dev2);
         for (var i = 0; i < GRID; i++) {
-          place(p, p.tg[i] * p.len, p.drawMean[0][i] + dev1[i], p.drawMean[1][i] + dev2[i]);
+          place(p, p.tg[i] * p.len, dev1[i], dev2[i]);
           sx[i] = outX; sy[i] = outY; sz[i] = outZ;
         }
         strokeThread(p, Math.min(1, fade * opacity));
@@ -727,8 +749,8 @@
   if (reduceMotion) {
     var p = paths[0];
     while (p.target > 0 && p.frontier < 0.95) addObservation(p);
-    p.drawMean[0].set(p.mean[0]); p.drawMean[1].set(p.mean[1]);
-    p.drawL.set(p.L); p.life = 1;
+    for (var u = 0; u < p.pulls.length; u++) p.pulls[u].age = p.pulls[u].frames;
+    p.life = 1;
     for (var j = 0; j < p.obs.length; j++) p.obs[j].born = 1;
     for (var f = 0; f < p.fields.length; f++) p.fields[f].omega = 0;
     render();

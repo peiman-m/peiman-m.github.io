@@ -1,13 +1,14 @@
 # peiman-m.github.io
 
-Source for my personal site. Three files, no build step, no dependencies.
+Source for my personal site. No build step, no dependencies.
 
 - `index.html`: the page
 - `style.css`: the stylesheet
 - `background.js`: the animated background
+- `fonts/`: EB Garamond, under the SIL Open Font License (`fonts/OFL.txt`)
 
 To view it locally, open `index.html` in a browser. There is nothing to install and no
-server to run; the only external request is the webfont.
+server to run, and the page makes no external requests.
 
 ## The background
 

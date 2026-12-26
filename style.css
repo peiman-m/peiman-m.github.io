@@ -1,4 +1,22 @@
-@import url("https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,600;1,400&display=swap");
+/* EB Garamond, served from this site so that no other server can hold up the page. Each file
+   is a variable font, Latin characters only. The range stops at 600, so bold text (the name
+   in the author lists) is drawn at 600 rather than the heavier 700 the file also has. The
+   italic is fetched only if the page uses it. */
+@font-face {
+  font-family: "EB Garamond";
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url("fonts/eb-garamond.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "EB Garamond";
+  font-style: italic;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url("fonts/eb-garamond-italic.woff2") format("woff2");
+}
 
 /* Palette */
 

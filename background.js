@@ -47,14 +47,14 @@
 
   var GRID         = 192;   // prediction points along the path
   var SAMPLES      = 16;    // posterior samples drawn as threads
-  var STEP_FRAMES  = 330;   // frames before a curve's first observation, about five and a half
+  var STEP_FRAMES  = 300;   // frames before a curve's first observation, about five
                             // seconds; later ones wait for the threads (see addObservation)
-  var BEAT_FRAMES  = 45;    // a new dot shows this long before the threads start toward it
-  var PULL_MIN     = 450;   // frames for the threads to gather at a dot, 7.5 s for the shortest
-  var PULL_MAX     = 840;   // trip up to 14 s for the longest, so their speed stays even
+  var BEAT_FRAMES  = 41;    // a new dot shows this long before the threads start toward it
+  var PULL_MIN     = 410;   // frames for the threads to gather at a dot, 7 s for the shortest
+  var PULL_MAX     = 765;   // trip up to 13 s for the longest, so their speed stays even
   var NEXT_AT      = 0.6;   // share of a pull that has passed when the next dot appears
   var BORN_FRAMES  = 150;   // frames for a new observation dot to fade in, about 2.5 seconds
-  var HOLD_FRAMES  = 1980;  // from the last observation to the fade, 33 s: the threads settle,
+  var HOLD_FRAMES  = 1920;  // from the last observation to the fade, 32 s: the threads settle,
                             // then the finished curve holds for a good twenty
   var FADE_FRAMES  = 300;   // fade in / out, about five seconds each way
   var INTRO_FRAMES = 60;    // blank beat on first load before the threads fade in

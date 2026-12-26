@@ -49,7 +49,7 @@ Two more details do most of the work:
 **The threads gather at each point gently.** A new sphere shows for a moment before anything
 moves. The correction is then eased in along a minimum-jerk curve, whose speed and
 acceleration are zero at both ends, so the threads set off and arrive without a jolt. It takes
-7 to 14 seconds, longer when they have further to go, which keeps the speed even from one point
+7 to 13 seconds, longer when they have further to go, which keeps the speed even from one point
 to the next, and the next observation waits until the pull is most of the way in.
 
 **The threads drift without shimmer.** Each `w` is *rotated* between two fixed Gaussian

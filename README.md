@@ -49,7 +49,7 @@ Two more details do most of the work:
 **The threads gather at each point gently.** A new sphere shows for a second before anything
 moves. The correction is then eased in along a minimum-jerk curve, whose speed and
 acceleration are zero at both ends, so the threads set off and arrive without a jolt. It takes
-7 to 13 seconds, longer when they have further to go, which keeps the speed even from one point
+9 to 17 seconds, longer when they have further to go, which keeps the speed even from one point
 to the next, and the next observation waits until the pull is nearly done.
 
 **The threads drift without shimmer.** Each `w` is *rotated* between two fixed Gaussian
@@ -63,6 +63,6 @@ fraction: the light theme draws its threads stronger, since dark hairlines on pa
 lose more to antialiasing, and masks them harder, so both themes land at about the same
 strength behind the words. The spheres also know where the column is, and one that lands
 behind the text shrinks a little and goes translucent. The finished curve holds for about
-thirty seconds before the next one fades in.
+twenty seconds before the next one fades in.
 
 `prefers-reduced-motion` resolves the whole walk at once and holds it still.

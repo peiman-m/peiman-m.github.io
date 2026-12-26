@@ -50,10 +50,11 @@
   var STEP_FRAMES  = 330;   // frames before a curve's first observation, about five and a half
                             // seconds; later ones wait for the threads (see addObservation)
   var BEAT_FRAMES  = 60;    // a new dot shows for a second before the threads start toward it
-  var PULL_MIN     = 420;   // frames for the threads to gather at a dot, 7 s for the shortest
-  var PULL_MAX     = 780;   // trip up to 13 s for the longest, so their speed stays even
+  var PULL_MIN     = 540;   // frames for the threads to gather at a dot, 9 s for the shortest
+  var PULL_MAX     = 1020;  // trip up to 17 s for the longest, so their speed stays even
   var BORN_FRAMES  = 150;   // frames for a new observation dot to fade in, about 2.5 seconds
-  var HOLD_FRAMES  = 1800;  // pause on the finished curve, about thirty seconds
+  var HOLD_FRAMES  = 2160;  // from the last observation to the fade, 36 s: the threads settle,
+                            // then the finished curve holds for a good twenty
   var FADE_FRAMES  = 300;   // fade in / out, about five seconds each way
   var INTRO_FRAMES = 60;    // blank beat on first load before the threads fade in
   var SWING_FRAMES = 5400;  // one full rock of the bundle, there and back, ninety seconds

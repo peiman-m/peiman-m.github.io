@@ -49,11 +49,12 @@
   var SAMPLES      = 16;    // posterior samples drawn as threads
   var STEP_FRAMES  = 330;   // frames before a curve's first observation, about five and a half
                             // seconds; later ones wait for the threads (see addObservation)
-  var BEAT_FRAMES  = 60;    // a new dot shows for a second before the threads start toward it
-  var PULL_MIN     = 540;   // frames for the threads to gather at a dot, 9 s for the shortest
-  var PULL_MAX     = 1020;  // trip up to 17 s for the longest, so their speed stays even
+  var BEAT_FRAMES  = 45;    // a new dot shows this long before the threads start toward it
+  var PULL_MIN     = 450;   // frames for the threads to gather at a dot, 7.5 s for the shortest
+  var PULL_MAX     = 840;   // trip up to 14 s for the longest, so their speed stays even
+  var NEXT_AT      = 0.6;   // share of a pull that has passed when the next dot appears
   var BORN_FRAMES  = 150;   // frames for a new observation dot to fade in, about 2.5 seconds
-  var HOLD_FRAMES  = 2160;  // from the last observation to the fade, 36 s: the threads settle,
+  var HOLD_FRAMES  = 1980;  // from the last observation to the fade, 33 s: the threads settle,
                             // then the finished curve holds for a good twenty
   var FADE_FRAMES  = 300;   // fade in / out, about five seconds each way
   var INTRO_FRAMES = 60;    // blank beat on first load before the threads fade in
@@ -409,7 +410,7 @@
     var y = [p.mean[0][i] + p.sd[i] * randn(), p.mean[1][i] + p.sd[i] * randn()];
 
     // The threads' typical distance from the new point sets how long they take to reach it,
-    // and the next observation waits until this pull is nearly done.
+    // and the next observation waits until this pull is most of the way in.
     var trip = 0;
     for (var s = 0; s < p.fields.length; s++) {
       threadOffsets(p, s, dev1, dev2);
@@ -418,7 +419,7 @@
     trip = Math.sqrt(trip / p.fields.length) / (2 * p.amp);
     var frames = PULL_MIN + (PULL_MAX - PULL_MIN) * Math.min(1, trip);
     p.pulls.push({ g: i, y: y, reach: reach(p, i), age: -BEAT_FRAMES, frames: frames });
-    p.nextStep = Math.round((BEAT_FRAMES + frames * 0.8) * jitter);
+    p.nextStep = Math.round((BEAT_FRAMES + frames * NEXT_AT) * jitter);
 
     p.obs.push({ t: t, y: y, born: 0 });
     var post = posterior(p);

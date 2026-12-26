@@ -25,7 +25,8 @@
   --bg:    #f3f4f7;   /* cool paper */
   --fg:    #171a21;   /* titles */
   --mid:   #4c5563;   /* venues: between title and author list */
-  --muted: #798294;   /* author lists, captions */
+  --authors: #626b7d; /* author lists: lighter than the venue, dark enough to read easily */
+  --muted: #798294;   /* captions, icons */
   --link:  #33478c;   /* indigo; also the background curve */
   --gh:    #181717;   /* GitHub mark, official color */
   --curve: 0.2;       /* opacity of each background thread, read by background.js */
@@ -43,6 +44,7 @@
   --bg:    #14161b;
   --fg:    #e2e5ea;
   --mid:   #aab2c0;
+  --authors: #838b9a;
   --muted: #838b9a;
   --link:  #8aa4e8;
   --gh:    #e2e5ea;
@@ -265,7 +267,7 @@ h2 {
 .authors {
   display: block;
   margin-top: 0.05rem;
-  color: var(--muted);
+  color: var(--authors);
   font-size: 0.94em;
 }
 
